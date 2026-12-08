@@ -44,7 +44,7 @@ with sync_playwright() as playwright:
     assert len({skill["id"] for skill in data["skills"]}) == len(data["skills"])
     assert data["apps"] == expected_apps
     assert len(data["photos"]) == 10
-    assert len(data["posts"]) == 33
+    assert len(data["posts"]) == 34
     for photo in data["photos"]:
         assert photo["src"].startswith("/assets/studio/photos/"), photo["src"]
     routes = ["home", "workflows", "skills", "apps", "blog", "knowledge", "photos",
@@ -157,5 +157,5 @@ with sync_playwright() as playwright:
     assert not errors, errors
     browser.close()
 
-print(f"PASS: {len(routes)} routes at 1440/375px; 33 real posts; filters, links, app tabs, photo dialog, mobile nav and local assets.")
+print(f"PASS: {len(routes)} routes at 1440/375px; 34 real posts; filters, links, app tabs, photo dialog, mobile nav and local assets.")
 print("PASS: 10 compressed gallery images loaded from this site; zero Qiniu resource requests.")
