@@ -16,10 +16,9 @@ tags:
 
 她的理由很尖锐：这个词已经被过度泛化，稀释成了一个什么都能往里装、却什么都说不清的空心词。与其天天空谈“建软件工厂”，不如把话讲具体——**到底用哪些扎实的工程手段，才能让 Coding Agent 稳定产出好代码？**
 
-推文下面她附了一张很传神的宇航员梗图，大意是：
+推文下面她附了一张很传神的宇航员梗图，一句话就把这个概念打回了原形：
 
-> “等等，原来所谓的‘软件工厂’，不过就是把软件工程做好？”
-> “一直都是。”
+![宇航员梗图：wait "software factory" is just good software engineering?](/img/in-post/2026-12-19-poteto-slop/01-software-factory-meme.jpg)
 
 随推文一起贴出来的，还有她在 AI Engineer Code Summit 2026 上的一场 17 分钟演讲，标题起得相当带劲：**《All Code Is Slop (Except Mine)》**（所有代码都是糊弄出来的垃圾，除了我的）。
 
@@ -34,10 +33,14 @@ tags:
 - 她个人在一个月内（10 月）往生产环境合入了 **3,127 个 PR**（从 3 月的 68 个一路爬升到 10 月的 3,127 个，很多 PR 甚至是她睡觉的时候跑完合入的）；
 - 她所在的 SpaceXSI Grok Bot 团队，10 月单月合入了 **10,926 个 PR**，5 个月累计 23,370 次合入，10 月有 **227 位同事**提交了至少一个 PR（其中包含大量并不熟悉全部上下文的“顺手贡献者”），客户端保持在大约每天切一版稳定发布的节奏。
 
+![Grok Bot 团队 10 月单月合入 10,926 个 PR](/img/in-post/2026-12-19-poteto-slop/02-grokbot-11k-prs.webp)
+
 按常识想，这种合入速度加上这么多人并发往里塞 Agent 写的代码，仓库早该沦陷成一锅垃圾了。可实际指标却反着走：
 
 - 随着 PR 数量暴涨，团队的 **PR 回滚率（revert rate）反而下降并稳定在 0.5% 左右**；
 - 体验也没有被堆垮。对比 5 月上线初期，作为一款 Electron 桌面应用，Grok Bot 的冷启动耗时降了 **39%**（2,304 ms → 1,395 ms），长对话场景下的中位打字延迟降了 **65%**（8.4 ms → 2.9 ms），切换短对话快了 **44%**（88 ms → 49 ms）。她也挺坦诚，顺手把退步的指标也亮了出来——比如窗口缩放从 3.0 ms 涨到 6.9 ms，闲置内存从 488 MiB 涨到 545 MiB，启动 JS+CSS 体积涨了不少，并不报喜不报忧。
+
+![Grok Bot 性能指标对比：冷启动 -39%、长对话打字延迟 -65%，也坦诚列出内存与缩放耗时增长](/img/in-post/2026-12-19-poteto-slop/03-velocity-without-compromise.webp)
 
 她由此提出一个我很认同的判断：以前团队里极少数超高产的“写码机器”（比如传闻一个周末重写 Google Maps 的 Bret Taylor）是稀缺异类；但有了 Agent 之后，**每个人都能轻松成为写码机器**。软件工程师真正的核心工作，已经变成了：**如何在产出量暴增的同时，维持甚至抬高代码质量？**
 
@@ -53,6 +56,8 @@ tags:
 既然要把时间投进 Agent 的运行环境，时间到底该花在哪一层？
 
 Lauren 在演讲里画了一张 **The Poteto Pyramid**——一张**倒置的金字塔**。越往上，面积越宽、投入比重应该越大、单次执行的成本越低、结果越确定；越往下，成本越高、越依赖模糊判断：
+
+![The Poteto Pyramid：从代码库架构、静态分析到验证、自然语言规则与人工审查的倒金字塔](/img/in-post/2026-12-19-poteto-slop/04-poteto-pyramid.webp)
 
 | 层级（自上而下） | 核心手段 | 特性与成本 |
 | --- | --- | --- |
@@ -94,6 +99,8 @@ Lauren 用了一个很形象的比喻：**以前我们一天 review 三个同事
 - **10 月 3 日**：这个零延迟定时器补丁被复制到共享模块里；
 - **10 月 17 日**：短短一个多月，代码库里长出了 **183 个定时器**。
 
+![Quick fixes considered harmful：一个零延迟 setTimeout 临时补丁在一个多月内扩散成 183 个定时器](/img/in-post/2026-12-19-poteto-slop/05-quick-fixes-183-timers.webp)
+
 大量 `setTimeout`、`requestAnimationFrame` 和 `requestIdleCallback` 在后台疯狂创建和销毁，本质上是在给 VS Code 的命令式风格和 React 的声明式风格之间的架构冲突打补丁；结果频繁触发 JavaScript 的 Major GC，把整个客户端拖得卡顿不堪。
 
 ### 2. 需要“微妙拿捏”的 API，注定会长出 Slop
@@ -118,7 +125,11 @@ Lauren 发现 Agent 特别喜欢用代码注释和 Markdown 文档干两件坏�
 
 所以 Grok Bot 团队采取了一个非常激进的做法：**禁掉 99% 的代码注释**（代码库里的注释从 7 月 31 日的 **65,824 条**一路清到了演讲时的 **1,227 条**）。取而代之的，是把原本想写在注释里的提醒，统统变成**带着清晰报错指引的 Lint 规则**——平时不占上下文，只有在 Agent 真的踩雷那一刻才弹出来，明确告诉它去修根因而不是打补丁。
 
+![Comments are liabilities：代码库注释从 65,824 条清理至 1,227 条](/img/in-post/2026-12-19-poteto-slop/06-comments-are-liabilities.webp)
+
 从 7 月到 11 月 1 日，他们的自定义 Lint 规则从 **7 条**一路涨到了 **167 条**。**每纠偏 Agent 一次，就把它固化成一条确定性检查，或者干脆改掉容易犯错的 API。** 这样做久了，你会发现人工 Code Review 里要操心的事越来越少，最后大部分常规 PR 都可以放心交给 Agent 自己合入。
+
+![Whenever you correct your agent：自定义 Lint 规则从 7 月的 7 条阶梯式增长到 11 月的 167 条](/img/in-post/2026-12-19-poteto-slop/07-lint-rules-167.webp)
 
 ---
 
@@ -130,12 +141,18 @@ Lauren 发现 Agent 特别喜欢用代码注释和 Markdown 文档干两件坏�
 
 1. **Runtime Verification + Feature Map + 专用 CLI**：
    仅仅让 Agent 能把程序跑起来还不够。如果你说“帮我改一下左侧边栏里那个小功能”，Agent 往往不知道怎么操作界面才能走到那个页面。Grok Bot 团队维护了一份站在用户视角的 **Feature Map**（类似应用的功能地图：有什么功能、用户怎么点进去、什么状态能证明它没坏），让人和 Agent 拥有同一套词表；同时在验证 Skill 里封装了基于 Chrome DevTools Protocol 的**专用命令行工具（CLI）**，Agent 每次验证直接复用这套经过测试的驱动去点击、快照、存 `proof.png`，省掉了大量摸索操作界面浪费的 Token。
+
+![Runtime verification：Feature Map + 专用 CLI，让 Agent 驱动真实应用自证正确](/img/in-post/2026-12-19-poteto-slop/08-runtime-verification.webp)
+
 2. **形式化验证（TLA+ 与 Lean）+ 基于属性的 UI 测试（Bombadil）**：
    运行一次软件录个视频，终究只能覆盖一条执行路径。于是他们把以前看起来“高不可攀”的重武器搬了出来：
    - 用 **TLA+** 给跨设备、跨平台的消息通知流建状态机模型，穷举检查在所有可能的状态组合下核心规则会不会被打破；
    - 用 **Lean** 给自研的虚拟化列表算法做数学证明，确保核心算法层面不会出现闪烁或抖动；
    - 用 **Bombadil** 对界面做基于属性的自动化探索测试（Property-based UI testing）。
    Lauren 也说得很克制：形式化验证不是银弹，它只是环境里的又一层防护网，但已经实打实帮他们抓出了不少肉眼极难发现的隐藏 Bug。
+
+![Formal verification：用 TLA+ 检查状态机完备性，用 Lean 证明核心算法实现](/img/in-post/2026-12-19-poteto-slop/09-formal-verification.webp)
+
 3. **产品意图的对齐**：
    哪怕测试全绿，还有一个问题绕不开——Agent 到底有没有理解你真正想要的交互逻辑？为此她在 `pstack` 里做了 `/statechart` Skill，把实现从用户视角可视化成状态机，和截图、录屏摆在一起审，一旦某个状态跳转不符合预期，一眼就能指出来。
 
@@ -150,6 +167,8 @@ Lauren 发现 Agent 特别喜欢用代码注释和 Markdown 文档干两件坏�
 演讲最后，Lauren 给所有急着“搭建软件工厂、一把梭哈全自动”的团队泼了一盆极清醒的冷水：
 
 > **Don't automate a bad loop.（千万别去自动化一个糟糕的循环。）**
+
+![Don't automate a bad loop：先从低信任循环升级到高信任循环，再挂接自动触发器扩展为“工厂”](/img/in-post/2026-12-19-poteto-slop/10-dont-automate-bad-loop.webp)
 
 如果你的内循环本身就在不断产出糊弄代码，你在外层套上自动化触发器、拉起几百个云端 Agent 并行狂跑，得到的不会是产能奇迹，而是**成倍放大的垃圾代码，以及飞速燃烧的修复 Token 账单**。
 
